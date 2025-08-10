@@ -1,0 +1,21 @@
+---
+- name: Clone and update private Git repository on localhost
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  vars_files:
+    - env.yml  # Load variables from the local .env.yml file
+  roles:
+    - role: clone_sync_config
+      vars:
+        repo_url: "https://github.com/geerlingguy/dotfiles.git"
+        dest_dir: "{{ ansible_env.HOME }}/Desktop/dotfiles"
+        update_on_changes: true  # Set to true to update the repo if changes are detected
+        repo_branch: "master"  # Specify the branch to use for git operations
+
+    - role: clone_sync_config
+      vars:
+        repo_url: "https://github.com/jeromegamez/ansible-macos-playbook"
+        dest_dir: "{{ ansible_env.HOME }}/Desktop/ansible-macos-playbook"
+        update_on_changes: false  # Set to false to not update the repo if changes are detected, can be used if you want to review changes before pulling
+        # main is the default branch, but you can specify another branch if needed

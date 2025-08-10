@@ -1,0 +1,15 @@
+- hosts: localhost
+  gather_facts: no
+  roles:
+    # - role: macos_manual_download
+    #   vars:
+    #     csv_path: "testing-app-lists/manual-downloads.csv"
+    - role: macos_appstore_install
+      vars:
+        csv_path: "testing-app-lists/mas-shared.csv"
+    - role: macos_cask_install
+      vars:
+        csv_path: "testing-app-lists/dev-cask-apps.csv"
+    - role: brew_install
+      vars:
+        txt_path: "testing-app-lists/brew-apps.txt"

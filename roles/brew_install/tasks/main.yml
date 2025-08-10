@@ -1,0 +1,12 @@
+---
+- name: Read Homebrew packages from text file
+  command: cat {{ txt_path | default(brew_install_txt_path) }}
+  register: brew_apps
+
+- name: Ensure Homebrew packages are installed
+  community.general.homebrew:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ brew_apps.stdout_lines }}"
+  loop_control:
+    loop_var: item

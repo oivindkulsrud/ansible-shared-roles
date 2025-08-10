@@ -1,0 +1,23 @@
+---
+- name: Read Homebrew Cask apps from CSV file
+  community.general.read_csv:
+    path: "{{ csv_path | default('cask-apps.csv') }}"
+  register: apps_list
+
+- name: Check if "{{ item.name }}" is already present in /Applications
+  stat:
+    path: "/Applications/{{ item.name }}.app"
+  register: app_stat
+  loop: "{{ apps_list.list }}"
+  loop_control:
+    loop_var: item
+
+
+- name: Install "{{ item.0.name }}" via Homebrew Cask
+  community.general.homebrew_cask:
+    name: "{{ item.0.cask }}"
+    state: present
+  when: not item.1.stat.exists
+  loop: "{{ apps_list.list | zip(app_stat.results) | list }}"
+  loop_control:
+    loop_var: item

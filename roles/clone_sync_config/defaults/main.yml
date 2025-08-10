@@ -1,0 +1,5 @@
+---
+update_on_changes: true
+
+# Optional: branch to use for git operations (e.g., 'main' or 'master')
+repo_branch: main

@@ -1,0 +1,128 @@
+---
+ - name: Setup repository
+   block:
+    - name: Check if destination directory exists
+      stat:
+        path: "{{ dest_dir }}"
+      register: dir_check
+
+    - name: Check if destination is a git repository
+      stat:
+        path: "{{ dest_dir }}/.git"
+      register: repo_check
+
+    - name: Check current remote URL
+      shell: git remote get-url origin
+      args:
+        chdir: "{{ dest_dir }}"
+      register: remote_check
+      ignore_errors: true
+      changed_when: false
+      when: dir_check.stat.exists and repo_check.stat.exists
+
+    - name: Check if remote matches expected
+      set_fact:
+        remote_matches: "{{ remote_check.rc == 0 and remote_check.stdout == repo_url }}"
+      when: dir_check.stat.exists and repo_check.stat.exists
+
+    - name: Get timestamp
+      command: date "+%Y%m%d_%H%M%S"
+      register: timestamp
+      changed_when: false
+      when: >
+        dir_check.stat.exists and
+        (not repo_check.stat.exists or not remote_matches)
+
+    - name: Backup directory if not a repo or wrong remote
+      command: "mv {{ dest_dir }} {{ dest_dir }}_{{ timestamp.stdout }}_backup"
+      when: >
+        dir_check.stat.exists and
+        (not repo_check.stat.exists or not remote_matches)
+      register: backup_result
+      changed_when: true
+
+    - name: Open backup and new directories
+      shell: "open {{ dest_dir }}_{{ timestamp.stdout }}_backup"
+      when: backup_result.changed
+      ignore_errors: true
+
+    - name: Display backup notification
+      debug:
+        msg: "Backup created at: {{ dest_dir }}_{{ timestamp.stdout }}_backup"
+      when: backup_result.changed
+
+    - name: Check for uncommitted changes
+      shell: git status --porcelain
+      args:
+        chdir: "{{ dest_dir }}"
+      register: git_status
+      changed_when: false
+      when: dir_check.stat.exists and repo_check.stat.exists
+
+    - name: Fail if uncommitted changes exist
+      fail:
+        msg: "Repository has uncommitted changes. Please commit or stash them before proceeding."
+      when: >
+        dir_check.stat.exists and 
+        repo_check.stat.exists and 
+        git_status.stdout != ''
+        
+
+    - name: Fetch latest changes
+      command: git fetch
+      args:
+        chdir: "{{ dest_dir }}"
+      changed_when: false
+      when: dir_check.stat.exists and repo_check.stat.exists
+
+
+    - name: Check current branch
+      command: git rev-parse --abbrev-ref HEAD
+      args:
+        chdir: "{{ dest_dir }}"
+      register: branch_check
+      changed_when: false
+      when: dir_check.stat.exists and repo_check.stat.exists
+
+    - name: Fail if not on expected branch
+      fail:
+        msg: "Local branch is not '{{ repo_branch }}'. Please switch to '{{ repo_branch }}' before proceeding. URL: {{ repo_url }} DEST:{{ dest_dir }}"
+      when: >
+        dir_check.stat.exists and
+        repo_check.stat.exists and
+        branch_check.stdout != repo_branch
+
+    - name: Check for remote changes (behind commits)
+      command: git rev-list --count HEAD..@{u}
+      args:
+        chdir: "{{ dest_dir }}"
+      register: behind_check
+      changed_when: false
+      failed_when: false
+      when: dir_check.stat.exists and repo_check.stat.exists
+
+    - name: Fail if remote changes exist and update_on_changes is false
+      fail:
+        msg: "Remote repository has changes (local is behind). Pull updates manually. URL: {{ repo_url }} DEST:{{ dest_dir }}"
+      when: >
+        dir_check.stat.exists and
+        repo_check.stat.exists and
+        (behind_check.stdout | int) > 0 and
+        not update_on_changes
+
+    - name: Clone/update repository
+      git:
+        repo: "{{ repo_url }}"
+        dest: "{{ dest_dir }}"
+        version: "{{ repo_branch | default('main') }}"
+        accept_hostkey: true
+        update: "{{ update_on_changes }}"
+
+   rescue:
+    - name: Open terminal for troubleshooting
+      shell: |
+        osascript -e 'tell application "Terminal" to do script "cd \"{{ dest_dir }}\" && git status"'
+        osascript -e 'tell application "Terminal" to activate'
+      delegate_to: localhost
+      run_once: true
+      when: ansible_system == "Darwin"

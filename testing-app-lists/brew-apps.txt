@@ -1,0 +1,9 @@
+trash
+git-gui
+coreutils
+diffoscope
+zoxide
+lazygit
+tldr
+btop
+dust

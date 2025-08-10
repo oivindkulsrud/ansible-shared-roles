@@ -1,0 +1,13 @@
+---
+- name: Read Mac App Store apps from CSV file
+  community.general.read_csv:
+    path: "{{ csv_path | default('mas-apps.csv') }}"
+  register: apps_list
+
+- name: Install "{{ item.name }}" via Mac App Store
+  shell: mas install {{ item.id }}
+  args:
+    creates: "/Applications/{{ item.name }}.app"
+  loop: "{{ apps_list.list }}"
+  loop_control:
+    loop_var: item

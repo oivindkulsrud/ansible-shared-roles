@@ -1,0 +1,13 @@
+# roles/macos_manual_download/tasks/main.yml
+- name: Read apps from CSV file
+  community.general.read_csv:
+    path: "{{ csv_path }}"
+  register: apps_list
+
+- name: Install "{{ item.name }}" via {{ install_method | default('opening download URL') }}
+  shell: "{{ install_command | default('open') }} {{ item.url }}"
+  args:
+    creates: "/Applications/{{ item.name }}.app"
+  loop: "{{ apps_list.list }}"
+  loop_control:
+    loop_var: item
